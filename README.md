@@ -1,12 +1,12 @@
-# 🛡️ SecureIaC Pipeline - PFA 5IIR (Cybersécurité & Infrastructure Réseaux)
+#  SecureIaC Pipeline - PFA 5IIR (Cybersécurité & Infrastructure Réseaux)
 
-> **Projet de Fin d'Année (PFA)** – École Marocaine des Sciences de l'Ingénieur (EMSI) | Année universitaire 2026/2027  
+> **Projet de Fin d'Année (PFA)** – École Marocaine des Sciences de l'Ingénieur | Année universitaire 2026/2027  
 > **Encadrant académique :** Pr. Hafssa NACIRI  
-> **Binôme :** [Nom Étudiant 1] & [Nom Étudiant 2] (`<binome>`)
+> **Binôme :** OTHMANE CHOUGRAD & AIT LHOU HIBAT ALLAH (`<binome>`)
 
 ---
 
-## 🎯 1. C'est quoi ce projet ? (Objectif)
+##  1. C'est quoi ce projet ? (Objectif)
 
 Ce projet a pour but de concevoir et mettre en place une **chaîne DevSecOps « Policy-as-Code »** pour déployer de manière sécurisée et automatisée une infrastructure hybride (Cloud public + On-Premise) pour une entreprise financière.
 
@@ -17,7 +17,7 @@ En gros, au lieu de vérifier la sécurité à la main après avoir tout déploy
 
 ---
 
-## 🏗️ 2. Architecture & Stack Technique
+##  2. Architecture & Stack Technique
 
 Notre infrastructure relie deux environnements via un **tunnel VPN site-à-site chiffré** (WireGuard ou IPsec/strongSwan) :
 1. **Environnement Cloud :** VPC sur [AWS / Azure / LocalStack] hébergeant les nouvelles applications clients sur un cluster Kubernetes (`k3s`).
@@ -37,7 +37,7 @@ Notre infrastructure relie deux environnements via un **tunnel VPN site-à-site 
 
 ---
 
-## 📁 3. Structure du dépôt Git
+##  3. Structure du dépôt Git
 
 Voici comment notre dépôt est organisé conformément aux consignes du PFA :
 
@@ -63,7 +63,7 @@ PFA-5IIR-SecureIaC-<binome>/
 
 ---
 
-## ⚙️ 4. Prérequis
+##  4. Prérequis
 
 Avant de lancer le projet sur une machine vierge, assurez-vous d'avoir installé :
 * **Git**
@@ -75,7 +75,7 @@ Avant de lancer le projet sur une machine vierge, assurez-vous d'avoir installé
 
 ---
 
-## 🚀 5. Guide de Déploiement (Reproductibilité)
+##  5. Guide de Déploiement (Reproductibilité)
 
 > *Objectif : Déployer l'ensemble de l'infrastructure depuis un environnement vierge en une seule commande documentée.*
 
@@ -119,7 +119,7 @@ make deploy-all
 
 ---
 
-## 🔄 6. Fonctionnement du Pipeline CI/CD
+##  6. Fonctionnement du Pipeline CI/CD
 
 À chaque `push` ou `Merge Request` vers la branche `main` (protégée), le pipeline exécute automatiquement les étapes suivantes dans l'ordre :
 1. **Lint & Format :** `terraform fmt -check`, `terraform validate`, `tflint`.
@@ -132,7 +132,7 @@ make deploy-all
 
 ---
 
-## 🧪 7. Validation Expérimentale (Les 5 Scénarios de Test)
+##  7. Validation Expérimentale (Les 5 Scénarios de Test)
 
 Pour prouver que notre pipeline fonctionne vraiment, nous avons simulé volontairement 5 erreurs de sécurité critiques. Voici les résultats attendus et obtenus :
 
@@ -146,7 +146,7 @@ Pour prouver que notre pipeline fonctionne vraiment, nous avons simulé volontai
 
 ---
 
-## 📊 8. Indicateurs de Réussite (KPIs)
+##  8. Indicateurs de Réussite (KPIs)
 
 * [x] **Scénarios bloqués/détectés :** 5 / 5
 * [x] **Secrets en clair dans Git :** 0
@@ -156,7 +156,7 @@ Pour prouver que notre pipeline fonctionne vraiment, nous avons simulé volontai
 
 ---
 
-## 📸 9. Captures d'écran & Preuves
+##  9. Captures d'écran & Preuves
 
 *(Section à compléter au fur et à mesure de l'avancement du projet)*
 
@@ -174,7 +174,7 @@ Pour prouver que notre pipeline fonctionne vraiment, nous avons simulé volontai
 
 ---
 
-## 📅 10. Suivi Hebdomadaire & Règles du Projet
+## 10. Suivi Hebdomadaire & Règles du Projet
 
 * **Suivi :** Les comptes rendus sont disponibles chaque dimanche avant 18h00 dans le dossier `docs/suivi/`.
 * **Sécurité :** Aucun secret n'est présent dans l'historique Git. Tous les tests offensifs sont réalisés uniquement dans notre laboratoire isolé.
