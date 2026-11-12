@@ -44,7 +44,8 @@ Voici comment notre dépôt est organisé conformément aux consignes du PFA :
 ```text
 PFA-5IIR-SecureIaC-<binome>/
 ├── README.md                  # Ce fichier (présentation, installation, captures)
-├── .gitlab-ci.yml             # (ou .github/workflows/) Pipeline CI/CD sécurisé
+├── .github/
+│   └── workflows/             # Workflows GitHub Actions (CI, sécurité, déploiement, drift)
 ├── docs/
 │   ├── architecture/          # Schémas réseau, flux et zones de confiance (.drawio + .png)
 │   ├── suivi/                 # Comptes rendus hebdomadaires (semaine-01.md à semaine-08.md)
