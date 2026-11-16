@@ -1,182 +1,545 @@
-#  SecureIaC Pipeline - PFA 5IIR (Cybersécurité & Infrastructure Réseaux)
+# SecureIaC Pipeline — PFA 5IIR
 
-> **Projet de Fin d'Année (PFA)** – École Marocaine des Sciences de l'Ingénieur | Année universitaire 2026/2027  
+> **Projet de Fin d'Année (PFA)** — Cybersécurité & Infrastructure Réseaux  
+> **École :** École Marocaine des Sciences de l'Ingénieur  
+> **Année universitaire :** 2026/2027  
 > **Encadrant académique :** Pr. Hafssa NACIRI  
-> **Binôme :** OTHMANE CHOUGRAD & AIT LHOU HIBAT ALLAH (`<binome>`)
+> **Binôme :** OTHMANE CHOUGRAD & AIT LHOU HIBAT ALLAH
 
 ---
 
-##  1. C'est quoi ce projet ? (Objectif)
+## 1. Présentation du projet
 
-Ce projet a pour but de concevoir et mettre en place une **chaîne DevSecOps « Policy-as-Code »** pour déployer de manière sécurisée et automatisée une infrastructure hybride (Cloud public + On-Premise) pour une entreprise financière.
+L'objectif de ce projet est de construire une petite chaîne **DevSecOps / Infrastructure as Code (IaC)** qui vérifie automatiquement la sécurité d'une infrastructure avant son déploiement.
 
-En gros, au lieu de vérifier la sécurité à la main après avoir tout déployé, on intègre des contrôles automatiques directement dans notre code d'infrastructure :
-* **Bloquer avant de déployer :** Si une configuration n'est pas sécurisée (ex: port SSH ouvert à tout le monde, mot de passe dans le code), le pipeline bloque automatiquement le déploiement.
-* **Zéro secret en clair :** Tous les mots de passe, clés API et identifiants sont gérés dynamiquement avec **HashiCorp Vault**.
-* **Surveillance en continu :** On surveille l'infrastructure en temps réel et on détecte automatiquement si quelqu'un modifie une règle à la main en dehors du code (détection de dérive / *drift*).
+L'idée est simple :
 
----
+1. Nous écrivons la configuration de l'infrastructure sous forme de fichiers.
+2. Nous envoyons le code sur GitHub.
+3. GitHub Actions lance automatiquement des contrôles de sécurité.
+4. Si une mauvaise configuration est détectée, le pipeline échoue et indique le problème.
+5. Nous corrigeons le code, puis nous relançons les contrôles.
 
-##  2. Architecture & Stack Technique
+Exemples de problèmes que le projet doit détecter :
 
-Notre infrastructure relie deux environnements via un **tunnel VPN site-à-site chiffré** (WireGuard ou IPsec/strongSwan) :
-1. **Environnement Cloud :** VPC sur [AWS / Azure / LocalStack] hébergeant les nouvelles applications clients sur un cluster Kubernetes (`k3s`).
-2. **Environnement On-Premise (virtualisé) :** Pare-feu (`pfSense` ou `OPNsense`) + au moins 2 VMs Linux (serveur applicatif et base de données).
+- Un port d'administration ouvert à tout le monde.
+- Un mot de passe ou une clé secrète présent dans le dépôt Git.
+- Une image Docker qui contient une vulnérabilité critique.
+- Un conteneur configuré avec des privilèges excessifs.
+- Une modification manuelle de l'infrastructure qui n'est pas présente dans le code.
 
-### Outils utilisés (Variante du binôme)
-* **Infrastructure as Code (IaC) :** Terraform / OpenTofu (avec état distant verrouillé)
-* **Configuration & Durcissement (Hardening) :** Ansible (profil CIS Level 1, vérifié avec OpenSCAP / Lynis)
-* **CI/CD :** [GitLab CI / GitHub Actions]
-* **Sécurité & Scans :**
-  * *Détection de secrets :* Gitleaks
-  * *Analyse statique IaC :* [Checkov / Trivy / KICS]
-  * *Scan de conteneurs & SBOM :* Trivy + Syft
-* **Policy-as-Code :** [OPA / Conftest ou Checkov custom] + contrôleur d'admission Kubernetes ([Kyverno / OPA Gatekeeper])
-* **Gestion des secrets :** HashiCorp Vault (authentification OIDC/JWT, secrets dynamiques DB, injection dans les pods)
-* **Monitoring & Alerting :** Prometheus, Loki, Grafana, Alertmanager (alertes vers [E-mail / Slack / Teams])
+**Important :** le projet sera d'abord réalisé dans un laboratoire local gratuit sur Windows 11. Les parties « Cloud » et « On-Premise » seront représentées par des environnements isolés dans Docker. Ce laboratoire permet de tester les principes du projet sans payer un fournisseur Cloud. Il ne constitue pas un véritable Cloud public ni un VPN site-à-site réel.
 
 ---
 
-##  3. Structure du dépôt Git
+## 2. Outils retenus
 
-Voici comment notre dépôt est organisé conformément aux consignes du PFA :
+Pour éviter d'apprendre trop d'outils à la fois, nous utilisons une seule solution principale par fonction.
+
+| Fonction | Outil retenu | Utilisation |
+|---|---|---|
+| Gestion du code | **GitHub** | Stocker le projet et suivre les modifications |
+| Automatisation CI/CD | **GitHub Actions** | Lancer les vérifications à chaque `push` ou `pull request` |
+| Environnement Linux | **WSL2 + Ubuntu** | Installer et utiliser les outils Linux depuis Windows |
+| Conteneurs | **Docker Desktop** | Faire fonctionner les services du laboratoire |
+| Infrastructure as Code | **Terraform** | Décrire et créer les ressources du laboratoire |
+| Configuration des serveurs | **Ansible** | Automatiser la configuration des machines Linux de test |
+| Détection de secrets | **Gitleaks** | Repérer les secrets accidentellement ajoutés à Git |
+| Analyse Terraform | **Checkov** | Détecter les configurations IaC dangereuses |
+| Analyse des configurations | **Trivy** | Analyser les fichiers et les images de conteneurs |
+| Règles personnalisées | **OPA / Conftest** | Écrire des règles qui autorisent ou refusent une configuration |
+| Secrets de CI/CD | **GitHub Secrets** | Stocker les secrets nécessaires aux workflows GitHub |
+| Monitoring | **Prometheus + Grafana** | Collecter et visualiser les métriques |
+| Schémas | **diagrams.net (draw.io)** | Dessiner l'architecture et les flux réseau |
+
+### Pourquoi ces outils ?
+
+- **GitHub Actions** est intégré à GitHub : pas besoin d'installer un serveur CI/CD.
+- **Terraform** permet de décrire l'infrastructure dans des fichiers faciles à versionner.
+- **Docker Desktop** permet de lancer le laboratoire localement sans louer de serveur.
+- **Checkov** couvre l'analyse de sécurité des fichiers Terraform.
+- **Gitleaks** et **Trivy** couvrent deux besoins différents : les secrets et les vulnérabilités.
+- **Conftest** permet d'écrire nos propres règles de sécurité.
+- **GitHub Secrets** est plus simple à configurer pour ce laboratoire que HashiCorp Vault.
+
+### Outils volontairement écartés de la première version
+
+| Outil écarté | Choix retenu | Raison |
+|---|---|---|
+| GitLab CI | GitHub Actions | Le dépôt est déjà sur GitHub |
+| OpenTofu | Terraform | Un seul outil IaC à apprendre |
+| KICS | Checkov | Éviter plusieurs scanners qui font un travail proche |
+| Syft | Trivy | Commencer avec un seul outil pour l'analyse des images et les rapports |
+| HashiCorp Vault | GitHub Secrets + variables locales non versionnées | Réduire la complexité du laboratoire |
+| Loki + Alertmanager | Prometheus + Grafana | Commencer par un monitoring plus simple |
+| Kyverno / OPA Gatekeeper | Conftest | Tester les politiques dans le pipeline sans ajouter Kubernetes dès le début |
+| pfSense / OPNsense + WireGuard | Réseaux Docker isolés | Simuler la séparation réseau sans construire un vrai VPN |
+
+Ces choix simplifient la réalisation. Si l'encadrant exige un véritable VPN, Kubernetes, Vault ou un Cloud public, ces éléments devront être ajoutés dans une deuxième version et validés avec lui.
+
+---
+
+## 3. Architecture simplifiée
+
+Le laboratoire repose sur Docker Desktop.
+
+- **Zone simulée Cloud :** un ou plusieurs conteneurs représentant les services hébergés dans le Cloud.
+- **Zone simulée On-Premise :** des conteneurs représentant les serveurs internes de l'entreprise.
+- **Séparation réseau :** des réseaux Docker distincts pour limiter les communications.
+- **Pipeline de sécurité :** GitHub Actions vérifie les fichiers avant toute livraison.
 
 ```text
-PFA-5IIR-SecureIaC-<binome>/
-├── README.md                  # Ce fichier (présentation, installation, captures)
+                         Développeur
+                              |
+                         Git push
+                              |
+                              v
+                    +-------------------+
+                    |      GitHub       |
+                    |  Dépôt du projet  |
+                    +-------------------+
+                              |
+                              v
+                    +-------------------+
+                    |  GitHub Actions   |
+                    |   Pipeline CI/CD  |
+                    +-------------------+
+                              |
+          +-------------------+-------------------+
+          |                   |                   |
+          v                   v                   v
+      Gitleaks             Checkov             Trivy
+   Secrets exposés      Terraform/IaC       Images et fichiers
+          |                   |                   |
+          +-------------------+-------------------+
+                              |
+                              v
+                       OPA / Conftest
+                     Règles personnalisées
+                              |
+                    Conforme ? Oui / Non
+                              |
+                              v
+                    Laboratoire Docker local
+                    +-----------------------+
+                    | Zone simulée Cloud    |
+                    | Conteneur applicatif  |
+                    +-----------------------+
+                              |
+                       Réseau contrôlé
+                              |
+                    +-----------------------+
+                    | Zone simulée interne  |
+                    | Serveur / base de test|
+                    +-----------------------+
+                              |
+                              v
+                     Prometheus + Grafana
+                       Monitoring local
+```
+
+Ce schéma représente le fonctionnement logique. Les communications entre les zones seront définies et testées dans la configuration Docker. Ne pas présenter cette séparation comme un tunnel VPN chiffré.
+
+---
+
+## 4. Organisation du dépôt GitHub
+
+Nous allons conserver une structure claire. Il n'est pas nécessaire de créer tous les fichiers dès le premier jour : les dossiers seront remplis progressivement.
+
+```text
+PFA-5IIR-SecureIaC/
+│
+├── README.md
+│
 ├── .github/
-│   └── workflows/             # Workflows GitHub Actions (CI, sécurité, déploiement, drift)
+│   └── workflows/
+│       └── security-pipeline.yml
+│
 ├── docs/
-│   ├── architecture/          # Schémas réseau, flux et zones de confiance (.drawio + .png)
-│   ├── suivi/                 # Comptes rendus hebdomadaires (semaine-01.md à semaine-08.md)
-│   └── rapport/               # Rapport final PDF, matrice CIS/ISO, modèle STRIDE, support
+│   ├── architecture/
+│   │   ├── architecture.drawio
+│   │   └── architecture.png
+│   ├── suivi/
+│   │   ├── semaine-01.md
+│   │   └── ...
+│   └── rapport/
+│
 ├── infra/
-│   ├── terraform/             # Modules réutilisables (réseau, sécurité, calcul, cluster) + remote state
-│   ├── ansible/               # Rôles et playbooks de configuration et durcissement CIS
-│   ├── network/               # Configurations exportées du pare-feu et du VPN
-│   └── vault/                 # Politiques, méthodes d'authentification et moteurs de secrets Vault
-├── policies/                  # Nos 10+ politiques personnalisées (Rego/Checkov) + tests positifs/négatifs
-├── monitoring/                # Dashboards Grafana et règles d'alerte Prometheus/Alertmanager
+│   ├── terraform/
+│   │   ├── main.tf
+│   │   ├── variables.tf
+│   │   └── outputs.tf
+│   │
+│   ├── docker/
+│   │   └── docker-compose.yml
+│   │
+│   └── ansible/
+│       ├── inventory.ini
+│       └── site.yml
+│
+├── policies/
+│   └── security.rego
+│
+├── monitoring/
+│   ├── prometheus.yml
+│   └── docker-compose.yml
+│
 └── tests/
-    ├── scenarios/             # Scripts/fichiers pour les 5 scénarios d'attaque/non-conformité
-    └── resultats/             # Rapports de scan (SARIF, JSON), SBOM, scores CIS avant/après
+    ├── scenarios/
+    └── resultats/
 ```
 
 ---
 
-##  4. Prérequis
+## 5. Environnement de travail et installations
 
-Avant de lancer le projet sur une machine vierge, assurez-vous d'avoir installé :
-* **Git**
-* **Terraform** (v1.x) ou **OpenTofu**
-* **Ansible** (v2.15+)
-* **Docker** & **kubectl**
-* **Outils CLI de sécurité (pour tests locaux) :** `gitleaks`, `trivy`, `checkov` / `conftest`, `syft`, `vault`
-* **Accès :** Un compte Cloud valide (ou environnement local K3s/LocalStack) et les accès au serveur On-Premise virtualisé.
+### 5.1 Matériel et logiciels
 
----
+Le projet est prévu pour :
 
-##  5. Guide de Déploiement (Reproductibilité)
+- Windows 11 Pro.
+- WSL2 avec Ubuntu.
+- Docker Desktop configuré pour utiliser WSL2.
+- Un compte GitHub.
+- Une connexion Internet pour installer les outils.
 
-> *Objectif : Déployer l'ensemble de l'infrastructure depuis un environnement vierge en une seule commande documentée.*
+Les outils retenus sont gratuits pour un usage local ou disposent d'une offre gratuite adaptée au laboratoire. Les quotas et conditions des services peuvent évoluer. Aucun compte Cloud payant n'est nécessaire pour la première version.
 
-### Étape 1 : Cloner le dépôt et configurer les variables
+### 5.2 Ordre d'installation
+
+Installe les outils dans cet ordre pour éviter les problèmes de dépendances :
+
+1. **GitHub :** créer le dépôt du projet.
+2. **WSL2 + Ubuntu :** disposer d'un terminal Linux.
+3. **Docker Desktop :** lancer les conteneurs.
+4. **Terraform :** gérer l'infrastructure.
+5. **Ansible :** configurer les machines de test.
+6. **Gitleaks, Checkov, Trivy et Conftest :** effectuer les contrôles de sécurité.
+
+Ne commence pas par installer tous les outils en même temps. Installe et teste chaque outil avant de passer au suivant.
+
+### 5.3 Vérification des installations
+
+Dans le terminal Ubuntu (WSL2), les commandes de vérification seront :
+
 ```bash
-git clone <URL_DU_DEPOT_PRIVE>
-cd PFA-5IIR-SecureIaC-<binome>
-
-# Copier le fichier d'exemple des variables (ne jamais commiter le .env ou terraform.tfvars !)
-cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
+git --version
+docker --version
+terraform --version
+ansible --version
+gitleaks version
+checkov --version
+trivy --version
+conftest --version
 ```
 
-### Étape 2 : Déploiement complet automatisé
-*(Adaptez cette commande selon votre script d'automatisation principal, par ex. `Makefile` ou script bash)*
+Une commande qui affiche une version indique généralement que l'outil est accessible depuis le terminal. Docker Desktop doit également être démarré pour que les commandes Docker fonctionnent.
+
+---
+
+## 6. Réalisation du projet étape par étape
+
+### Étape 1 — Créer le dépôt GitHub
+
+1. Ouvrir GitHub.
+2. Créer un nouveau dépôt nommé `PFA-5IIR-SecureIaC`.
+3. Choisir un dépôt privé si le projet contient des informations internes au binôme.
+4. Ajouter le fichier `README.md`.
+5. Créer progressivement les dossiers de la structure présentée dans la section 4.
+
+**Résultat attendu :** le projet est organisé et disponible sur GitHub.
+
+### Étape 2 — Construire le laboratoire Docker
+
+1. Installer Docker Desktop.
+2. Vérifier que Docker fonctionne depuis Ubuntu WSL2.
+3. Créer les services de test dans `infra/docker/`.
+4. Définir des réseaux Docker séparés pour les zones simulées Cloud et On-Premise.
+5. Tester les communications autorisées et interdites.
+
+**Résultat attendu :** les services du laboratoire fonctionnent localement et la séparation réseau est documentée.
+
+### Étape 3 — Décrire l'infrastructure avec Terraform
+
+1. Créer les fichiers Terraform dans `infra/terraform/`.
+2. Déclarer les ressources nécessaires au laboratoire.
+3. Initialiser Terraform.
+4. Vérifier le plan avant de créer les ressources.
+5. Tester la destruction et la recréation de l'environnement.
+
+Commandes principales :
+
 ```bash
-# Lance le provisioning Terraform, la configuration Ansible et l'initialisation de Vault
-make deploy-all
+terraform init
+terraform fmt
+terraform validate
+terraform plan
+terraform apply
 ```
 
-<details>
-<summary><b>Cliquez ici pour voir le détail étape par étape (si lancé manuellement)</b></summary>
+Pour supprimer les ressources créées par Terraform :
 
-1. **Provisioning de l'infrastructure (Terraform) :**
-   ```bash
-   cd infra/terraform
-   terraform init
-   terraform plan -out=tfplan
-   terraform apply tfplan
-   ```
-2. **Configuration et durcissement des serveurs (Ansible) :**
-   ```bash
-   cd ../ansible
-   ansible-playbook -i inventory.ini site.yml
-   ```
-3. **Initialisation de HashiCorp Vault :**
-   ```bash
-   cd ../vault
-   ./init-vault.sh
-   ```
-</details>
+```bash
+terraform destroy
+```
+
+**Résultat attendu :** l'infrastructure peut être créée et supprimée à partir du code.
+
+### Étape 4 — Configurer les machines avec Ansible
+
+1. Créer l'inventaire des machines de test.
+2. Écrire un playbook pour appliquer les configurations de sécurité de base.
+3. Vérifier les utilisateurs, les permissions et les services inutiles.
+4. Exécuter le playbook.
+5. Vérifier les changements.
+
+Commande principale :
+
+```bash
+ansible-playbook -i inventory.ini site.yml
+```
+
+**Résultat attendu :** la configuration des machines de test est automatisée et reproductible.
+
+### Étape 5 — Ajouter les contrôles de sécurité
+
+Nous allons utiliser quatre outils complémentaires.
+
+| Outil | Test à réaliser |
+|---|---|
+| Gitleaks | Ajouter volontairement une fausse clé de test et vérifier qu'elle est détectée |
+| Checkov | Introduire une mauvaise configuration Terraform et vérifier le rapport |
+| Trivy | Analyser une image ou un fichier de configuration contenant une vulnérabilité ou une mauvaise pratique |
+| Conftest | Écrire des règles personnalisées et vérifier qu'une configuration interdite est refusée |
+
+**Résultat attendu :** les outils détectent les problèmes de sécurité avant la livraison.
+
+### Étape 6 — Automatiser avec GitHub Actions
+
+Créer le fichier :
+
+```text
+.github/workflows/security-pipeline.yml
+```
+
+Le workflow sera exécuté lors d'un `push` ou d'une `pull request`.
+
+Ordre des contrôles :
+
+1. Récupération du code.
+2. Vérification du format et de la syntaxe Terraform.
+3. Analyse des secrets avec Gitleaks.
+4. Analyse IaC avec Checkov.
+5. Vérification des politiques avec Conftest.
+6. Analyse des fichiers et images avec Trivy.
+7. Affichage des résultats dans GitHub Actions.
+
+Le pipeline doit échouer lorsqu'une règle bloquante est violée. Il faut tester ce comportement avec des exemples volontairement non conformes.
+
+**Résultat attendu :** chaque modification envoyée sur GitHub est contrôlée automatiquement.
+
+### Étape 7 — Protéger les secrets
+
+Pour cette première version :
+
+- Les secrets nécessaires aux workflows seront stockés dans **GitHub Secrets**.
+- Les variables locales seront placées dans un fichier `.env` non versionné.
+- Les fichiers contenant des mots de passe ou des clés réelles ne seront jamais envoyés sur GitHub.
+- Un fichier `.env.example` pourra présenter les noms des variables sans contenir de vraies valeurs.
+
+Ajouter les fichiers sensibles dans `.gitignore` :
+
+```gitignore
+.env
+*.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+```
+
+**Limite :** GitHub Secrets protège les valeurs utilisées par les workflows GitHub. Cela ne remplace pas un coffre-fort de secrets avec rotation et génération dynamique. Vault pourra être ajouté si cette exigence est obligatoire dans le cahier des charges.
+
+### Étape 8 — Ajouter le monitoring
+
+1. Lancer Prometheus et Grafana avec Docker Compose.
+2. Configurer Prometheus pour collecter les métriques disponibles.
+3. Connecter Grafana à Prometheus.
+4. Créer un tableau de bord simple.
+5. Ajouter des captures d'écran dans `docs/`.
+
+**Résultat attendu :** un tableau de bord permet de visualiser les métriques des services surveillés.
+
+### Étape 9 — Tester la détection de dérive
+
+Une dérive (*configuration drift*) apparaît lorsqu'une ressource est modifiée manuellement sans modifier le code qui la décrit.
+
+Pour la démonstration :
+
+1. Déployer le laboratoire avec Terraform.
+2. Modifier manuellement une ressource de test.
+3. Relancer `terraform plan`.
+4. Observer les différences entre l'état attendu et l'état actuel.
+5. Enregistrer le résultat.
+
+**Résultat attendu :** la différence entre le code et l'environnement est détectée.
+
+Dans cette première version locale, le test est exécuté depuis la machine de travail. Il ne faut pas prétendre qu'un contrôle automatique fonctionne lorsque le PC est éteint.
 
 ---
 
-##  6. Fonctionnement du Pipeline CI/CD
+## 7. Scénarios de sécurité à démontrer
 
-À chaque `push` ou `Merge Request` vers la branche `main` (protégée), le pipeline exécute automatiquement les étapes suivantes dans l'ordre :
-1. **Lint & Format :** `terraform fmt -check`, `terraform validate`, `tflint`.
-2. **Détection de secrets :** `gitleaks` analyse le code et tout l'historique Git.
-3. **Analyse statique IaC (SAST) :** Scan des fichiers Terraform/Kubernetes.
-4. **Build & Scan Conteneur :** Construction de l'app démo, génération du SBOM (`syft`) et scan de vulnérabilités (`trivy`).
-5. **Policy-as-Code :** Vérification du plan Terraform contre nos **10+ règles personnalisées** (chiffrement, tags obligatoires, pas d'exposition publique, moindre privilège IAM, etc.).
-6. **Approbation manuelle :** Validation humaine obligatoire avant le passage en production.
-7. **Déploiement & Tests :** `terraform apply` suivi des tests de vérification post-déploiement.
+Les scénarios ci-dessous sont des **tests à réaliser**. Le statut ne doit être déclaré « réussi » qu'après exécution et conservation d'une preuve.
 
----
+| # | Scénario | Outil attendu | Preuve à conserver |
+|---|---|---|---|
+| 1 | Une fausse clé secrète est ajoutée au dépôt | Gitleaks | Rapport ou log GitHub Actions |
+| 2 | Une règle autorise un accès réseau trop large | Checkov ou Conftest | Rapport de non-conformité |
+| 3 | Une image Docker présente une vulnérabilité | Trivy | Rapport de scan |
+| 4 | Une ressource est modifiée manuellement | Terraform | Résultat de `terraform plan` |
+| 5 | Un conteneur possède une configuration dangereuse | Trivy ou Conftest | Rapport ou log du pipeline |
 
-##  7. Validation Expérimentale (Les 5 Scénarios de Test)
-
-Pour prouver que notre pipeline fonctionne vraiment, nous avons simulé volontairement 5 erreurs de sécurité critiques. Voici les résultats attendus et obtenus :
-
-| # | Scénario injecté volontairement | Outil qui détecte / bloque | Statut | Preuve / Rapport |
-| :--- | :--- | :--- | :---: | :--- |
-| **1** | Commit d'une fausse clé d'accès Cloud | Gitleaks (Étape 2 CI) | ✅ Bloqué | `tests/resultats/test1.json` |
-| **2** | Groupe de sécurité ouvrant le port `22` (SSH) à `0.0.0.0/0` | Policy-as-Code (Étape 5 CI) | ✅ Bloqué | `tests/resultats/test2.json` |
-| **3** | Image Docker contenant une faille critique (CVE) | Trivy (Étape 4 CI) | ✅ Bloqué | `tests/resultats/test3.sarif` |
-| **4** | Modification manuelle d'une règle pare-feu hors du code | Détection de dérive (`terraform plan` / Alertmanager) | ✅ Détecté (< 15 min) | Capture Grafana / Alerte |
-| **5** | Déploiement d'un pod Kubernetes en mode `privileged: true` | Admission Controller (Kyverno / Gatekeeper) | ✅ Bloqué | Logs Kubernetes |
+**Règle importante :** utiliser uniquement de fausses clés et des ressources de laboratoire. Ne jamais tester ces scénarios sur une infrastructure réelle sans autorisation.
 
 ---
 
-##  8. Indicateurs de Réussite (KPIs)
+## 8. Politiques de sécurité personnalisées
 
-* [x] **Scénarios bloqués/détectés :** 5 / 5
-* [x] **Secrets en clair dans Git :** 0
-* [x] **Délai détection de dérive :** < 15 minutes
-* [x] **Politiques personnalisées :** 10+ écrites, testées et mappées avec CIS / ISO 27001
-* [x] **Score CIS après durcissement Ansible :** +30 points minimum (mesuré avec OpenSCAP/Lynis)
+Le projet doit contenir au moins 10 règles personnalisées, si cette exigence est confirmée dans les consignes du PFA.
+
+Exemples de règles à implémenter :
+
+1. Refuser les ports d'administration accessibles à tout le monde.
+2. Refuser les mots de passe écrits directement dans les fichiers de configuration.
+3. Exiger le chiffrement lorsque le service le permet.
+4. Refuser les conteneurs exécutés avec des privilèges excessifs.
+5. Exiger des limites de ressources pour les conteneurs.
+6. Refuser les images Docker utilisant le tag `latest` en environnement de livraison.
+7. Exiger des noms et des tags pour identifier les ressources.
+8. Refuser les services qui exposent inutilement leurs ports.
+9. Exiger une configuration de journalisation pour les services concernés.
+10. Refuser les configurations qui accordent des permissions excessives.
+
+Chaque règle devra être accompagnée :
+- d'une description ;
+- d'un fichier de test conforme ;
+- d'un fichier de test non conforme ;
+- d'une preuve montrant le résultat du contrôle.
+
+Les règles devront être adaptées aux formats réellement utilisés par le projet. Une règle ne doit pas être déclarée terminée avant d'avoir été testée.
 
 ---
 
-##  9. Captures d'écran & Preuves
+## 9. Résultats et indicateurs de réussite
 
-*(Section à compléter au fur et à mesure de l'avancement du projet)*
+Les objectifs de validation sont :
 
-### 9.1 Architecture globale
-![Schéma d'architecture](docs/architecture/architecture-globale.png)
+- [ ] Les services du laboratoire peuvent être lancés et arrêtés.
+- [ ] Terraform crée et supprime les ressources prévues.
+- [ ] Ansible applique les configurations prévues.
+- [ ] Gitleaks détecte une fausse clé secrète.
+- [ ] Checkov détecte une mauvaise configuration IaC.
+- [ ] Trivy produit un rapport d'analyse.
+- [ ] Conftest bloque au moins une configuration interdite.
+- [ ] GitHub Actions exécute automatiquement les contrôles.
+- [ ] Une modification manuelle est détectée par Terraform.
+- [ ] Prometheus et Grafana affichent les métriques disponibles.
+- [ ] Les règles personnalisées sont documentées et testées.
+- [ ] Les cinq scénarios disposent de preuves.
 
-### 9.2 Pipeline CI/CD réussi & blocage d'une non-conformité
-> *[Insérer ici la capture d'écran du pipeline GitLab/GitHub montrant toutes les étapes au vert, ainsi qu'une capture d'un blocage]*
-
-### 9.3 Dashboard Grafana (Supervision & État du VPN)
-> *[Insérer ici la capture d'écran des tableaux de bord Grafana]*
-
-### 9.4 Score CIS (Avant / Après durcissement Ansible)
-> *[Insérer ici la capture d'écran du rapport Lynis ou OpenSCAP]*
+Ne coche une case qu'après avoir réalisé le test et conservé son résultat.
 
 ---
 
-## 10. Suivi Hebdomadaire & Règles du Projet
+## 10. Captures d'écran et preuves
 
-* **Suivi :** Les comptes rendus sont disponibles chaque dimanche avant 18h00 dans le dossier `docs/suivi/`.
-* **Sécurité :** Aucun secret n'est présent dans l'historique Git. Tous les tests offensifs sont réalisés uniquement dans notre laboratoire isolé.
-* **Livrable final :** Rapport PDF (`PFA-5IIR-SecureIaC-<binome>-Rapport.pdf`) rendu le **Dimanche 27 décembre 2026 à 18h00**.
+Les preuves seront ajoutées progressivement dans le rapport et dans le dépôt.
+
+### 10.1 Architecture
+
+Ajouter le schéma créé avec draw.io :
+
+```text
+docs/architecture/architecture.png
+```
+
+### 10.2 Pipeline GitHub Actions
+
+Ajouter :
+- une capture d'un pipeline réussi ;
+- une capture d'un pipeline bloqué à cause d'une mauvaise configuration.
+
+### 10.3 Rapports de sécurité
+
+Ajouter des exemples de rapports :
+- Gitleaks ;
+- Checkov ;
+- Trivy ;
+- Conftest.
+
+### 10.4 Monitoring
+
+Ajouter une capture du tableau de bord Grafana.
+
+### 10.5 Détection de dérive
+
+Ajouter une capture du résultat de `terraform plan` après une modification manuelle.
+
+Ne jamais ajouter de véritables mots de passe, clés API ou données personnelles dans les captures.
+
+---
+
+## 11. Suivi du projet et livrables
+
+- **Suivi :** déposer les comptes rendus hebdomadaires dans `docs/suivi/`.
+- **Documentation :** expliquer les installations, les configurations, les tests et les résultats.
+- **Sécurité :** ne pas versionner de secrets.
+- **Tests :** conserver les rapports et les captures d'écran.
+- **Rapport final :** `PFA-5IIR-SecureIaC-Rapport.pdf`.
+- **Date de remise indiquée :** dimanche 27 décembre 2026 à 18h00.
+
+---
+
+## 12. Ressources officielles pour apprendre les outils
+
+Voici les documentations à utiliser pendant la réalisation :
+
+| Outil | Documentation |
+|---|---|
+| GitHub Actions | https://docs.github.com/actions |
+| WSL | https://learn.microsoft.com/windows/wsl/ |
+| Docker | https://docs.docker.com/ |
+| Terraform | https://developer.hashicorp.com/terraform/docs |
+| Ansible | https://docs.ansible.com/ |
+| Gitleaks | https://github.com/gitleaks/gitleaks |
+| Checkov | https://www.checkov.io/ |
+| Trivy | https://trivy.dev/ |
+| Conftest | https://www.conftest.dev/ |
+| Prometheus | https://prometheus.io/docs/ |
+| Grafana | https://grafana.com/docs/ |
+| draw.io | https://www.drawio.com/ |
+
+---
+
+## 13. Périmètre et limites de cette première version
+
+Pour que le projet reste réalisable et compréhensible, la première version se concentre sur :
+
+- un laboratoire local gratuit ;
+- une infrastructure décrite avec Terraform ;
+- des services conteneurisés avec Docker ;
+- des configurations automatisées avec Ansible ;
+- des contrôles de sécurité automatisés dans GitHub Actions ;
+- des règles personnalisées avec Conftest ;
+- une détection de dérive par comparaison Terraform ;
+- un monitoring avec Prometheus et Grafana.
+
+Les éléments suivants sont des extensions, à ajouter uniquement si le temps et les exigences du PFA le permettent :
+
+- véritable Cloud public AWS ou Azure ;
+- tunnel VPN site-à-site WireGuard ou IPsec ;
+- cluster Kubernetes et contrôleur d'admission Kyverno ;
+- HashiCorp Vault avec secrets dynamiques ;
+- surveillance et détection de dérive sur une infrastructure distante.
+
+**Avant de commencer le développement, faire valider ce périmètre simplifié par l'encadrant.** Le README initial mentionne une infrastructure hybride, un VPN, Kubernetes, Vault et plusieurs autres composants. Si ces éléments sont des exigences obligatoires du cahier des charges, il faudra les conserver dans le périmètre final, même si leur réalisation est progressive.
