@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
+.terraform.lock.hcl
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+*.log
+.DS_Store
