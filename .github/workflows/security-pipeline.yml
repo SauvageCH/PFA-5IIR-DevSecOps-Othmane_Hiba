@@ -76,5 +76,5 @@ jobs:
         with:
           scan-type: image
           image-ref: nginx:1.29.3-alpine
-          severity: CRITICAL
+          severity: 'CRITICAL,HIGH'
           exit-code: "1"
