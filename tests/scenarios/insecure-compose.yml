@@ -1,0 +1,13 @@
+services:
+  vulnerable-web:
+    image: nginx:latest
+    privileged: true
+    network_mode: host
+    pid: host
+    cap_add:
+      - ALL
+    restart: "no"
+    ports:
+      - "22:22"
+    environment:
+      DB_PASSWORD: "motdepasse-en-clair"

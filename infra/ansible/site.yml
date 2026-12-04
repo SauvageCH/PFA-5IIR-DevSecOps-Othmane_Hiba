@@ -1,0 +1,75 @@
+
+---
+- name: Deployer les applications du laboratoire SecureIaC
+  hosts: local
+  gather_facts: false
+
+  tasks:
+    - name: Deployer le serveur web de la zone Cloud
+      community.docker.docker_container:
+        name: secureiac-cloud-web
+        image: nginx:1.29.3-alpine
+        pull: true
+        state: started
+        recreate: true
+        restart_policy: unless-stopped
+
+        networks:
+          - name: secureiac_cloud
+
+        published_ports:
+          - "127.0.0.1:8080:80"
+
+        memory: 268435456
+        cpu_period: 100000
+        cpu_quota: 50000
+
+        read_only: true
+        tmpfs:
+          - /var/cache/nginx
+          - /var/run
+          - /tmp
+
+        capabilities:
+          - CHOWN
+          - SETGID
+          - SETUID
+          - NET_BIND_SERVICE
+        cap_drop:
+          - ALL
+
+        security_opts:
+          - no-new-privileges:true
+
+    - name: Deployer le serveur web de la zone On-Premise
+      community.docker.docker_container:
+        name: secureiac-onprem-web
+        image: nginx:1.29.3-alpine
+        pull: true
+        state: started
+        recreate: true
+        restart_policy: unless-stopped
+
+        networks:
+          - name: secureiac_onprem
+
+        memory: 268435456
+        cpu_period: 100000
+        cpu_quota: 50000
+
+        read_only: true
+        tmpfs:
+          - /var/cache/nginx
+          - /var/run
+          - /tmp
+
+        capabilities:
+          - CHOWN
+          - SETGID
+          - SETUID
+          - NET_BIND_SERVICE
+        cap_drop:
+          - ALL
+
+        security_opts:
+          - no-new-privileges:true

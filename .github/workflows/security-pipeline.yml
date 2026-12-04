@@ -1,0 +1,80 @@
+name: SecureIaC Security Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+
+  security-checks:
+    name: Security and IaC Validation
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - name: Terraform format
+        run: terraform fmt -check -recursive
+
+      - name: Terraform initialization
+        working-directory: infra/terraform
+        run: terraform init -backend=false
+
+      - name: Terraform validation
+        working-directory: infra/terraform
+        run: terraform validate
+
+      - name: Gitleaks secret detection
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Checkov
+        run: |
+          python3 -m pip install --user --upgrade checkov
+
+      - name: Checkov Terraform scan
+        run: |
+          checkov -d infra/terraform --framework terraform --quiet
+
+      - name: Install Conftest
+        run: |
+          VERSION=0.71.1
+          curl -fsSL \
+            "https://github.com/open-policy-agent/conftest/releases/download/v${VERSION}/conftest_${VERSION}_Linux_x86_64.tar.gz" \
+            -o /tmp/conftest.tar.gz
+          tar -xzf /tmp/conftest.tar.gz -C /tmp conftest
+          sudo install /tmp/conftest /usr/local/bin/conftest
+
+      - name: Conftest policy validation
+        run: |
+          conftest test infra/docker/docker-compose.yml monitoring/docker-compose.yml -p policies
+
+      - name: Trivy image vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: nginx:1.29.3-alpine
+          severity: CRITICAL
+          exit-code: "1"

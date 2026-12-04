@@ -1,0 +1,106 @@
+services:
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    container_name: secureiac-prometheus
+    restart: unless-stopped
+
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+
+    ports:
+      - "127.0.0.1:9090:9090"
+
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+    read_only: true
+    tmpfs:
+      - /tmp
+
+    mem_limit: 512m
+    cpus: "0.50"
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    networks:
+      - monitoring
+      - cloud
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: secureiac-blackbox
+    restart: unless-stopped
+
+    command:
+      - "--config.file=/etc/blackbox_exporter/config.yml"
+
+    volumes:
+      - ./blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+
+    read_only: true
+    tmpfs:
+      - /tmp
+
+    mem_limit: 128m
+    cpus: "0.25"
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    networks:
+      - cloud
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: secureiac-grafana
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:?Definir GRAFANA_ADMIN_USER dans le fichier .env}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Definir GRAFANA_ADMIN_PASSWORD dans le fichier .env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+    read_only: true
+    tmpfs:
+      - /tmp
+
+    mem_limit: 512m
+    cpus: "0.50"
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    networks:
+      - monitoring
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  monitoring:
+    external: true
+    name: secureiac_monitoring
+
+  cloud:
+    external: true
+    name: secureiac_cloud

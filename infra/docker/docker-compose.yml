@@ -1,0 +1,24 @@
+services:
+  cloud-diagnostic:
+    image: alpine:3.21.3
+    container_name: secureiac-diagnostic
+    command: ["sh", "-c", "sleep 3600"]
+    profiles:
+      - diagnostics
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 64m
+    cpus: "0.25"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - cloud
+
+networks:
+  cloud:
+    external: true
+    name: secureiac_cloud

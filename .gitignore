@@ -1,17 +1,24 @@
+# Secrets et fichiers locaux
 .env
 .env.*
 !.env.example
 
+# Terraform
+.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
-.terraform/
-.terraform.lock.hcl
+!*.tfvars.example
 
+# Python
 __pycache__/
 *.pyc
 .venv/
 venv/
 
+# Logs
 *.log
+
+# OS
 .DS_Store
+Thumbs.db
