@@ -8,8 +8,8 @@
     - name: Deployer le serveur web de la zone Cloud
       community.docker.docker_container:
         name: secureiac-cloud-web
-        image: nginx:1.29.3-alpine
-        pull: true
+        image: secureiac-nginx:1.30.8-hardened
+        pull: false
         state: started
         recreate: true
         restart_policy: unless-stopped
@@ -44,8 +44,8 @@
     - name: Deployer le serveur web de la zone On-Premise
       community.docker.docker_container:
         name: secureiac-onprem-web
-        image: nginx:1.29.3-alpine
-        pull: true
+        image: secureiac-nginx:1.30.8-hardened
+        pull: false
         state: started
         recreate: true
         restart_policy: unless-stopped

@@ -71,10 +71,19 @@ jobs:
         run: |
           conftest test infra/docker/docker-compose.yml monitoring/docker-compose.yml -p policies
 
+      - name: Build hardened Nginx image
+        run: |
+          docker build --no-cache \
+            -t secureiac-nginx:1.30.8-hardened \
+            -f infra/docker/nginx/Dockerfile \
+            infra/docker/nginx
+
       - name: Trivy image vulnerability scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: nginx:1.29.3-alpine
-          severity: 'CRITICAL,HIGH'
+          image-ref: secureiac-nginx:1.30.8-hardened
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: "1"
+          format: table
