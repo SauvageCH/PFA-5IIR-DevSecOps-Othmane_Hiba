@@ -136,21 +136,7 @@ Le dépôt utilisé dans l'environnement de travail est :
 ~/projects/PFA-5IIR-DevSecOps-Othmane_Hiba
 ```
 
-Commandes de vérification :
-
-```bash
-git --version
-docker --version
-docker compose version
-terraform --version
-ansible --version
-gitleaks version
-trivy --version
-conftest --version
-opa version
-```
-
-Checkov peut être installé dans un environnement virtuel dédié. Si nécessaire, l'activer avant son utilisation :
+Checkov peut être installé dans un environnement virtuel dédié :
 
 ```bash
 source ~/venvs/checkov/bin/activate
@@ -177,7 +163,6 @@ PFA-5IIR-DevSecOps-Othmane_Hiba/
 │       └── security-pipeline.yml
 ├── docs/
 │   ├── architecture/
-│   │   ├── architecture.drawio
 │   │   └── architecture.png
 │   ├── suivi/
 │   └── rapport/
@@ -205,9 +190,6 @@ PFA-5IIR-DevSecOps-Othmane_Hiba/
     ├── scenarios/
     └── resultats/
 ```
-
-Adapter cette arborescence aux fichiers réellement présents dans le dépôt. Ne pas créer ou documenter un fichier comme existant avant de l'avoir ajouté.
-
 ## 6. Infrastructure locale avec Terraform
 
 Terraform utilise le fournisseur Docker (`kreuzwerker/docker`) pour gérer trois réseaux :
@@ -224,7 +206,7 @@ Fichiers Terraform :
 - `infra/terraform/variables.tf` : variables du projet, notamment le préfixe de nommage.
 - `infra/terraform/outputs.tf` : noms des réseaux créés.
 
-Commandes à exécuter depuis WSL2 :
+Commandes exécuté depuis WSL2 :
 
 ```bash
 cd ~/projects/PFA-5IIR-DevSecOps-Othmane_Hiba/infra/terraform
@@ -638,5 +620,3 @@ Ces extensions ne sont pas considérées comme réalisées tant qu'elles n'ont p
 | diagrams.net | https://www.drawio.com/ |
 
 ---
-
-**Principe de rédaction du rapport :** distinguer systématiquement ce qui est conçu, ce qui est configuré, ce qui a été exécuté et ce qui a été validé par une preuve. Un contrôle qui échoue est un résultat de sécurité à analyser et corriger, pas un test à masquer.
